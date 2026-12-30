@@ -1,0 +1,85 @@
+name: Build APK
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.24.5'
+          channel: stable
+          cache: true
+
+      - name: Generate Android platform
+        run: |
+          cp pubspec.yaml /tmp/pubspec.bak
+          cp -r lib /tmp/lib.bak
+          flutter create --platforms=android --org com.almanhal --project-name minhal .
+          rm -rf test
+          cp /tmp/pubspec.bak pubspec.yaml
+          rm -rf lib
+          cp -r /tmp/lib.bak lib
+
+      - name: Patch Android config
+        run: |
+          find android -name 'MainActivity.*' -delete
+          mkdir -p android/app/src/main/kotlin/com/almanhal/minhal
+          cat > android/app/src/main/kotlin/com/almanhal/minhal/MainActivity.kt <<'EOF'
+          package com.almanhal.minhal
+
+          import com.ryanheise.audioservice.AudioServiceFragmentActivity
+
+          class MainActivity : AudioServiceFragmentActivity()
+          EOF
+          python3 - <<'PY'
+          import re
+          p = 'android/app/src/main/AndroidManifest.xml'
+          s = open(p, encoding='utf-8').read()
+          perms = [
+              'android.permission.INTERNET',
+              'android.permission.WAKE_LOCK',
+              'android.permission.FOREGROUND_SERVICE',
+              'android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK',
+              'android.permission.POST_NOTIFICATIONS',
+          ]
+          block = ''.join('    <uses-permission android:name="%s" />\n' % x for x in perms if x not in s)
+          s = s.replace('<application', block + '    <application', 1)
+          svc = '''
+          <service android:name="com.ryanheise.audioservice.AudioService" android:exported="true" android:foregroundServiceType="mediaPlayback">
+              <intent-filter>
+                  <action android:name="android.media.browse.MediaBrowserService" />
+              </intent-filter>
+          </service>
+          <receiver android:name="com.ryanheise.audioservice.MediaButtonReceiver" android:exported="true">
+              <intent-filter>
+                  <action android:name="android.intent.action.MEDIA_BUTTON" />
+              </intent-filter>
+          </receiver>
+          '''
+          if 'AudioService' not in s:
+              s = s.replace('</application>', svc + '</application>', 1)
+          s = re.sub(r'android:label="[^"]*"', 'android:label="المنهل"', s, count=1)
+          open(p, 'w', encoding='utf-8').write(s)
+          PY
+
+      - name: Build APK
+        run: |
+          flutter pub get
+          flutter build apk --release
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: minhal-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
