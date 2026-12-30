@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'controller.dart';
@@ -12,8 +14,8 @@ String fmt(Duration d) {
   return h > 0 ? '$h:${two(m)}:${two(s)}' : '${two(m)}:${two(s)}';
 }
 
-Future<void> playAndOpen(BuildContext context, Sheikh s, Book b, int index) async {
-  await app.playLesson(s, b, index);
+Future<void> playAndOpen(BuildContext context, Book b, int index) async {
+  await app.playLesson(b, index);
   if (!context.mounted) return;
   if (app.playbackError != null) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(app.playbackError!)));
@@ -57,7 +59,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 const SizedBox(height: 20),
                 Text(l.title, textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
                 const SizedBox(height: 6),
-                Text('${app.playingSheikh?.name ?? ''}\n${b.title}', textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodyMedium),
+                Text('${b.author}\n${b.title}', textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodyMedium),
                 const SizedBox(height: 20),
                 if (app.playbackError != null)
                   Padding(

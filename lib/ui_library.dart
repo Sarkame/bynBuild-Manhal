@@ -4,6 +4,25 @@ import 'controller.dart';
 import 'models.dart';
 import 'ui_player.dart';
 
+IconData categoryIcon(String name) {
+  switch (name) {
+    case 'العقيدة':
+      return Icons.auto_stories_outlined;
+    case 'الفقه':
+      return Icons.balance;
+    case 'الحديث':
+      return Icons.format_quote;
+    case 'التاريخ':
+      return Icons.history_edu;
+    case 'التفسير':
+      return Icons.menu_book_outlined;
+    case 'المحاضرات':
+      return Icons.record_voice_over_outlined;
+    default:
+      return Icons.library_books_outlined;
+  }
+}
+
 class LibraryTab extends StatelessWidget {
   const LibraryTab({super.key});
 
@@ -11,7 +30,14 @@ class LibraryTab extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('المنهل'),
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Image.asset('assets/logo.png', height: 32),
+            const SizedBox(width: 8),
+            const Text('المنهل'),
+          ],
+        ),
         actions: [
           IconButton(
             tooltip: 'تحديث المكتبة',
@@ -43,13 +69,19 @@ class LibraryTab extends StatelessWidget {
               if (app.loading) const LinearProgressIndicator(),
               if (app.usingCache) const _Banner(text: 'تعذّر التحديث، تُعرض آخر نسخة محفوظة على الجهاز'),
               Expanded(
-                child: d.sheikhs.isEmpty
-                    ? const Center(child: Text('المكتبة فارغة'))
-                    : ListView.builder(
-                        padding: const EdgeInsets.all(12),
-                        itemCount: d.sheikhs.length,
-                        itemBuilder: (context, i) => _SheikhCard(sheikh: d.sheikhs[i]),
-                      ),
+                child: ListView.builder(
+                  padding: const EdgeInsets.all(12),
+                  itemCount: d.categories.length + 1,
+                  itemBuilder: (context, i) {
+                    if (i == 0) {
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        child: Center(child: Image.asset('assets/logo.png', height: 120)),
+                      );
+                    }
+                    return _CategoryCard(category: d.categories[i - 1]);
+                  },
+                ),
               ),
             ],
           );
@@ -59,59 +91,58 @@ class LibraryTab extends StatelessWidget {
   }
 }
 
-class _SheikhCard extends StatelessWidget {
-  const _SheikhCard({required this.sheikh});
+class _CategoryCard extends StatelessWidget {
+  const _CategoryCard({required this.category});
 
-  final Sheikh sheikh;
+  final Category category;
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final n = category.books.length;
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         leading: CircleAvatar(
           backgroundColor: cs.primaryContainer,
-          child: Text(
-            sheikh.name.isEmpty ? '?' : sheikh.name.substring(0, 1),
-            style: TextStyle(color: cs.onPrimaryContainer, fontWeight: FontWeight.bold),
-          ),
+          child: Icon(categoryIcon(category.name), color: cs.onPrimaryContainer),
         ),
-        title: Text(sheikh.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-        subtitle: Text('${sheikh.books.length} كتاب'),
+        title: Text(category.name, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 17)),
+        subtitle: Text(n == 0 ? 'قريباً' : '$n كتاب'),
         trailing: const Icon(Icons.chevron_left),
-        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => SheikhScreen(sheikh: sheikh))),
+        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => CategoryScreen(category: category))),
       ),
     );
   }
 }
 
-class SheikhScreen extends StatelessWidget {
-  const SheikhScreen({super.key, required this.sheikh});
+class CategoryScreen extends StatelessWidget {
+  const CategoryScreen({super.key, required this.category});
 
-  final Sheikh sheikh;
+  final Category category;
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(sheikh.name)),
-      body: ListenableBuilder(
-        listenable: app,
-        builder: (context, _) => ListView.builder(
-          padding: const EdgeInsets.all(12),
-          itemCount: sheikh.books.length,
-          itemBuilder: (context, i) => _BookCard(sheikh: sheikh, book: sheikh.books[i]),
-        ),
-      ),
+      appBar: AppBar(title: Text(category.name)),
+      body: category.books.isEmpty
+          ? const Center(child: Text('لا توجد كتب في هذا القسم بعد'))
+          : ListView.builder(
+              padding: const EdgeInsets.all(12),
+              itemCount: category.books.length,
+              itemBuilder: (context, i) => ListenableBuilder(
+                listenable: app,
+                builder: (context, _) => _BookCard(book: category.books[i]),
+              ),
+            ),
     );
   }
 }
 
 class _BookCard extends StatelessWidget {
-  const _BookCard({required this.sheikh, required this.book});
+  const _BookCard({required this.book});
 
-  final Sheikh sheikh;
   final Book book;
 
   @override
@@ -120,13 +151,15 @@ class _BookCard extends StatelessWidget {
     final downloaded = book.lessons.where(app.isDownloaded).length;
     final done = book.lessons.where(app.isDone).length;
     final all = total > 0 && downloaded == total;
+    final author = book.author.isEmpty ? '' : '${book.author}\n';
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         leading: const Icon(Icons.menu_book_outlined),
         title: Text(book.title),
-        subtitle: Text('$total درس • مكتمل $done • محمّل $downloaded'),
+        subtitle: Text('$author$total درس • مكتمل $done • محمّل $downloaded'),
+        isThreeLine: book.author.isNotEmpty,
         trailing: all
             ? const Icon(Icons.download_done, color: Colors.green)
             : IconButton(
@@ -134,10 +167,7 @@ class _BookCard extends StatelessWidget {
                 icon: const Icon(Icons.download_outlined),
                 onPressed: () => downloadBookWithFeedback(context, book),
               ),
-        onTap: () => Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => BookScreen(sheikh: sheikh, book: book)),
-        ),
+        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => BookScreen(book: book))),
       ),
     );
   }
@@ -160,16 +190,15 @@ Future<void> downloadBookWithFeedback(BuildContext context, Book b) async {
 }
 
 class BookScreen extends StatelessWidget {
-  const BookScreen({super.key, required this.sheikh, required this.book});
+  const BookScreen({super.key, required this.book});
 
-  final Sheikh sheikh;
   final Book book;
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(book.title),
+        title: Text(book.title, maxLines: 1, overflow: TextOverflow.ellipsis),
         actions: [
           PopupMenuButton<String>(
             onSelected: (v) async {
@@ -190,8 +219,60 @@ class BookScreen extends StatelessWidget {
         listenable: app,
         builder: (context, _) => ListView.builder(
           padding: const EdgeInsets.all(12),
-          itemCount: book.lessons.length,
-          itemBuilder: (context, i) => _LessonTile(sheikh: sheikh, book: book, index: i),
+          itemCount: book.lessons.length + 1,
+          itemBuilder: (context, i) {
+            if (i == 0) return _Header(book: book);
+            return _LessonTile(book: book, index: i - 1);
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _Header extends StatelessWidget {
+  const _Header({required this.book});
+
+  final Book book;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final firstUndone = book.lessons.indexWhere((l) => !app.isDone(l));
+    final startIdx = firstUndone < 0 ? 0 : firstUndone;
+    final started = book.lessons.any((l) => app.isDone(l) || app.savedPos(l) > 0);
+    final empty = book.lessons.isEmpty;
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      color: cs.primaryContainer,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(book.title, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
+            if (book.author.isNotEmpty) Text(book.author),
+            const SizedBox(height: 4),
+            Text('${book.lessons.length} درس', style: Theme.of(context).textTheme.bodySmall),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: FilledButton.icon(
+                    onPressed: empty ? null : () => playAndOpen(context, book, startIdx),
+                    icon: const Icon(Icons.play_arrow_rounded),
+                    label: Text(started ? 'متابعة الاستماع' : 'تشغيل الكتاب كاملاً'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                OutlinedButton.icon(
+                  onPressed: empty ? null : () => downloadBookWithFeedback(context, book),
+                  icon: const Icon(Icons.download_outlined),
+                  label: const Text('تحميل'),
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );
@@ -199,9 +280,8 @@ class BookScreen extends StatelessWidget {
 }
 
 class _LessonTile extends StatelessWidget {
-  const _LessonTile({required this.sheikh, required this.book, required this.index});
+  const _LessonTile({required this.book, required this.index});
 
-  final Sheikh sheikh;
   final Book book;
   final int index;
 
@@ -233,7 +313,7 @@ class _LessonTile extends StatelessWidget {
     return Card(
       margin: const EdgeInsets.only(bottom: 8),
       child: ListTile(
-        onTap: () => playAndOpen(context, sheikh, book, index),
+        onTap: () => playAndOpen(context, book, index),
         leading: CircleAvatar(
           backgroundColor: done ? Colors.green : cs.secondaryContainer,
           child: done ? const Icon(Icons.check, color: Colors.white) : Text('${index + 1}'),
@@ -334,7 +414,7 @@ class _SearchTabState extends State<SearchTab> {
             child: TextField(
               onChanged: (v) => setState(() => _q = v),
               decoration: const InputDecoration(
-                hintText: 'ابحث عن شيخ أو كتاب أو درس',
+                hintText: 'ابحث عن قسم أو كتاب أو درس',
                 prefixIcon: Icon(Icons.search),
                 border: OutlineInputBorder(),
               ),
@@ -365,7 +445,7 @@ class _SearchTabState extends State<SearchTab> {
       return ListTile(
         leading: const Icon(Icons.audiotrack_outlined),
         title: Text(r.lesson!.title),
-        subtitle: Text('${r.book!.title} • ${r.sheikh.name}'),
+        subtitle: Text('${r.book!.title} • ${r.category.name}'),
         onTap: () => _open(context, r),
       );
     }
@@ -373,22 +453,22 @@ class _SearchTabState extends State<SearchTab> {
       return ListTile(
         leading: const Icon(Icons.menu_book_outlined),
         title: Text(r.book!.title),
-        subtitle: Text(r.sheikh.name),
+        subtitle: Text(r.book!.author.isEmpty ? r.category.name : '${r.book!.author} • ${r.category.name}'),
         onTap: () => _open(context, r),
       );
     }
     return ListTile(
-      leading: const Icon(Icons.person_outline),
-      title: Text(r.sheikh.name),
-      subtitle: const Text('شيخ'),
+      leading: Icon(categoryIcon(r.category.name)),
+      title: Text(r.category.name),
+      subtitle: const Text('قسم'),
       onTap: () => _open(context, r),
     );
   }
 
   void _open(BuildContext context, SearchResult r) {
     final page = r.book != null
-        ? BookScreen(sheikh: r.sheikh, book: r.book!)
-        : SheikhScreen(sheikh: r.sheikh);
+        ? BookScreen(book: r.book!)
+        : CategoryScreen(category: r.category);
     Navigator.push(context, MaterialPageRoute(builder: (_) => page));
   }
 }
@@ -438,13 +518,13 @@ class DownloadsTab extends StatelessWidget {
                 child: ListTile(
                   leading: const Icon(Icons.audiotrack_outlined),
                   title: Text(it.lesson.title, maxLines: 2, overflow: TextOverflow.ellipsis),
-                  subtitle: Text('${it.book.title} • ${it.sheikh.name}', maxLines: 1, overflow: TextOverflow.ellipsis),
+                  subtitle: Text('${it.book.title}${it.book.author.isEmpty ? '' : ' • ${it.book.author}'}', maxLines: 1, overflow: TextOverflow.ellipsis),
                   trailing: IconButton(
                     tooltip: 'حذف',
                     icon: const Icon(Icons.delete_outline),
                     onPressed: () => app.deleteLesson(it.lesson),
                   ),
-                  onTap: () => playAndOpen(context, it.sheikh, it.book, it.book.lessons.indexOf(it.lesson)),
+                  onTap: () => playAndOpen(context, it.book, it.book.lessons.indexOf(it.lesson)),
                 ),
               );
             },

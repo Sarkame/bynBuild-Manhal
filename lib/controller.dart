@@ -25,7 +25,6 @@ class AppController extends ChangeNotifier {
   final Map<String, double> downloading = {}; // -1 = غير معروف
   final AudioPlayer player = AudioPlayer();
   Book? playingBook;
-  Sheikh? playingSheikh;
   DateTime? sleepEndsAt;
 
   late SharedPreferences _prefs;
@@ -97,12 +96,12 @@ class AppController extends ChangeNotifier {
     if (needle.isEmpty || d == null) return [];
     bool m(String s) => _norm(s).contains(needle);
     final out = <SearchResult>[];
-    for (final s in d.sheikhs) {
-      if (m(s.name)) out.add(SearchResult(sheikh: s));
-      for (final b in s.books) {
-        if (m(b.title)) out.add(SearchResult(sheikh: s, book: b));
+    for (final c in d.categories) {
+      if (m(c.name)) out.add(SearchResult(category: c));
+      for (final b in c.books) {
+        if (m(b.title) || m(b.author)) out.add(SearchResult(category: c, book: b));
         for (final l in b.lessons) {
-          if (m(l.title)) out.add(SearchResult(sheikh: s, book: b, lesson: l));
+          if (m(l.title)) out.add(SearchResult(category: c, book: b, lesson: l));
         }
       }
     }
@@ -128,10 +127,10 @@ class AppController extends ChangeNotifier {
 
   List<DownloadedItem> downloadedItems() {
     final out = <DownloadedItem>[];
-    for (final s in data?.sheikhs ?? const <Sheikh>[]) {
-      for (final b in s.books) {
+    for (final c in data?.categories ?? const <Category>[]) {
+      for (final b in c.books) {
         for (final l in b.lessons) {
-          if (isDownloaded(l)) out.add(DownloadedItem(s, b, l));
+          if (isDownloaded(l)) out.add(DownloadedItem(b, l));
         }
       }
     }
@@ -218,18 +217,17 @@ class AppController extends ChangeNotifier {
     return b.lessons[i];
   }
 
-  Future<void> playLesson(Sheikh s, Book b, int index) async {
+  Future<void> playLesson(Book b, int index) async {
     playbackError = null;
     final l = b.lessons[index];
     try {
       if (!identical(playingBook, b)) {
         playingBook = b;
-        playingSheikh = s;
         final children = [
           for (final x in b.lessons)
             AudioSource.uri(
               isDownloaded(x) ? Uri.file(_localPath(x)) : Uri.parse(x.url),
-              tag: MediaItem(id: x.key, title: x.title, artist: s.name, album: b.title),
+              tag: MediaItem(id: x.key, title: x.title, artist: b.author, album: b.title),
             ),
         ];
         await player.setAudioSource(
