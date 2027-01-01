@@ -93,7 +93,7 @@ class PlayerScreen extends StatelessWidget {
                   ),
                   IconButton(
                     tooltip: 'السابق',
-                    icon: const Icon(Icons.skip_previous_rounded, color: Colors.white, size: 40, matchTextDirection: true),
+                    icon: const Icon(Icons.skip_next_rounded, color: Colors.white, size: 40),
                     onPressed: s.prev,
                   ),
                   IconButton.filled(
@@ -108,7 +108,7 @@ class PlayerScreen extends StatelessWidget {
                   ),
                   IconButton(
                     tooltip: 'التالي',
-                    icon: const Icon(Icons.skip_next_rounded, color: Colors.white, size: 40, matchTextDirection: true),
+                    icon: const Icon(Icons.skip_previous_rounded, color: Colors.white, size: 40),
                     onPressed: s.next,
                   ),
                 ],

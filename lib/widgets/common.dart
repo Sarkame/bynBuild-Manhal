@@ -117,7 +117,7 @@ class BookTile extends StatelessWidget {
                   ],
                 ),
               ),
-              const Icon(Icons.arrow_back_ios_new_rounded, size: 16, matchTextDirection: true),
+              const Icon(Icons.chevron_left_rounded, size: 22),
             ],
           ),
         ),

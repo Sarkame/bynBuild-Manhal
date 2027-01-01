@@ -106,7 +106,7 @@ class _MoreTile extends StatelessWidget {
     return ListTile(
       leading: Icon(icon, color: AppColors.gold),
       title: Text(title),
-      trailing: const Icon(Icons.arrow_back_ios_new_rounded, size: 16, matchTextDirection: true),
+      trailing: const Icon(Icons.chevron_left_rounded, size: 22),
       onTap: onTap,
     );
   }
