@@ -1,47 +1,84 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
-import 'package:just_audio_background/just_audio_background.dart';
 
-import 'controller.dart';
-import 'ui_home.dart';
+import 'core/store.dart';
+import 'core/theme.dart';
+import 'screens/downloads_screen.dart';
+import 'screens/home_screen.dart';
+import 'screens/more_screen.dart';
+import 'screens/settings_screen.dart';
 
-Future<void> main() async {
-  WidgetsFlutterBinding.ensureInitialized();
-  await JustAudioBackground.init(
-    androidNotificationChannelId: 'com.almanhal.minhal.channel.audio',
-    androidNotificationChannelName: 'تشغيل المنهل',
-  );
-  await app.init();
-  runApp(const MinhalApp());
-}
+void main() => runApp(const ManhalApp());
 
-ThemeData buildTheme(Brightness b) => ThemeData(
-      useMaterial3: true,
-      colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF0E6B4F), brightness: b),
-      appBarTheme: const AppBarTheme(centerTitle: true),
-    );
-
-class MinhalApp extends StatelessWidget {
-  const MinhalApp({super.key});
+class ManhalApp extends StatelessWidget {
+  const ManhalApp({super.key});
 
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: app,
+      listenable: AppStore.instance,
       builder: (context, _) => MaterialApp(
-        title: 'المنهل',
+        title: 'منهل',
         debugShowCheckedModeBanner: false,
-        locale: const Locale('ar'),
-        supportedLocales: const [Locale('ar')],
-        localizationsDelegates: const [
-          GlobalMaterialLocalizations.delegate,
-          GlobalWidgetsLocalizations.delegate,
-          GlobalCupertinoLocalizations.delegate,
+        theme: AppTheme.light(),
+        darkTheme: AppTheme.dark(),
+        themeMode: AppStore.instance.themeMode,
+        builder: (context, child) => Directionality(
+          textDirection: TextDirection.rtl,
+          child: child ?? const SizedBox.shrink(),
+        ),
+        home: const MainShell(),
+      ),
+    );
+  }
+}
+
+class MainShell extends StatefulWidget {
+  const MainShell({super.key});
+
+  @override
+  State<MainShell> createState() => _MainShellState();
+}
+
+class _MainShellState extends State<MainShell> {
+  int _index = 0;
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: IndexedStack(
+        index: _index,
+        children: const [
+          HomeScreen(),
+          DownloadsScreen(),
+          SettingsScreen(),
+          MoreScreen(),
         ],
-        themeMode: app.themeMode,
-        theme: buildTheme(Brightness.light),
-        darkTheme: buildTheme(Brightness.dark),
-        home: const HomeScreen(),
+      ),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _index,
+        onDestinationSelected: (i) => setState(() => _index = i),
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.home_outlined),
+            selectedIcon: Icon(Icons.home_rounded),
+            label: 'الرئيسية',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.download_outlined),
+            selectedIcon: Icon(Icons.download_rounded),
+            label: 'تنزيلاتي',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.settings_outlined),
+            selectedIcon: Icon(Icons.settings_rounded),
+            label: 'الإعدادات',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.more_horiz_rounded),
+            selectedIcon: Icon(Icons.more_horiz_rounded),
+            label: 'المزيد',
+          ),
+        ],
       ),
     );
   }
